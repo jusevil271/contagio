@@ -1,0 +1,54 @@
+<h1>CONTAGIO, pasos 4 y 5: un mando sin anclar, y una ficha para el portfolio</h1>
+
+<p><strong>Para quien tenga prisa:</strong> hay un mando nuevo, "Sesgo del algoritmo", que va más allá de lo que ya medía la investigación real — y por eso, a diferencia de todo lo demás en CONTAGIO, está marcado en la propia interfaz como <strong>sin anclar a ningún dato citado</strong>. Y hay un botón nuevo, "🖨 Ficha del modelo", que genera una hoja para portfolio con las reglas, los parámetros exactos de la partida y las cuatro razones de Centola por las que una creencia necesita refuerzo. Con esto, CONTAGIO se da por cerrado.</p>
+
+<h2>Un mando que no puede citar ninguna fuente</h2>
+
+<p>Todo lo que hace ganar al bulo en los tres pasos anteriores viene de datos medidos: el multiplicador de 1,7× es el que encontraron Vosoughi, Roy y Aral contando 126.000 cadenas reales de noticias en Twitter. Pero hay una pregunta más que se puede hacer, y esta ya no tiene una cifra publicada detrás: ¿qué pasaría si, además de que las personas compartan más un bulo, un algoritmo de recomendación lo empujara todavía más?</p>
+
+<p>Es una pregunta legítima — la transparencia algorítmica es, de hecho, parte de lo que este bloque de la asignatura pide estudiar — pero no hay ningún estudio que le ponga un número exacto a "cuánto amplifica un algoritmo el contenido falso". Por eso el mando "Sesgo del algoritmo" se ha construido con una regla distinta a la de todos los demás controles de CONTAGIO: empieza apagado (en 0, sin cambiar nada de lo ya verificado en los Pasos 1, 2 y 3), y tanto en la interfaz como en el pie de la página queda dicho sin rodeos que es un control <strong>exploratorio</strong>, no un hallazgo.</p>
+
+<figure>
+<img src="PEGAR_AQUI_URL_CAPTURA_PASO5" alt="Dos redes con el sesgo del algoritmo al máximo: la red de la verdad con menos de la mitad de nodos informados, la del bulo completamente coloreada">
+<figcaption>Misma semilla que en el Paso 1, con el sesgo del algoritmo al máximo: la verdad se queda exactamente igual que siempre (88 de 200), pero el bulo ya no se detiene en 164 — satura los 200 nodos.</figcaption>
+</figure>
+
+<p>Técnicamente, el mando multiplica la probabilidad de contagio del bulo por <code>(1 + sesgo)</code>, encima del multiplicador de viralidad de siempre — nunca toca a la Historia A, la de la verdad, que no tiene motivo para verse afectada por un algoritmo que solo empuja al bulo. Con el mando en su punto máximo y la misma semilla que ya se usó en la entrada del Paso 1, la verdad llega exactamente a los mismos 88 nodos de siempre, pero el bulo, que antes se quedaba en 164, ahora satura los 200. Nada de esto demuestra que los algoritmos reales amplifiquen tanto — demuestra lo contrario de forma útil: que un modelo sin ningún dato real detrás puede producir un resultado todavía más alarmante que uno anclado a datos reales, y esa es precisamente la trampa que hay que enseñar a detectar.</p>
+
+<h2>La ficha del modelo, para llevarse algo en papel</h2>
+
+<p>El botón "🖨 Ficha del modelo" abre el diálogo de imprimir del propio navegador (o "Guardar como PDF" desde ahí) con una hoja pensada para el portfolio de la asignatura, no para la pantalla. Incluye la tabla de reglas del modelo, los parámetros exactos con los que se ha jugado esa partida — incluida la semilla, para poder repetirla escribiéndola de nuevo en el campo "Semilla" — y el estado de la red en el momento de imprimir.</p>
+
+<figure>
+<img src="PEGAR_AQUI_URL_CAPTURA_PASO4" alt="Ficha del modelo en vista de impresión: tabla de reglas, parámetros de la partida, estado y las cuatro razones de Centola">
+<figcaption>La ficha, en vista de impresión. La última tabla no es un resultado de la simulación: es el marco teórico que explica por qué existe el modo "con refuerzo" del Paso 2.</figcaption>
+</figure>
+
+<p>Esa última tabla es la única parte de la ficha que no sale de ningún cálculo del modelo: recoge las cuatro razones que da Centola para explicar por qué una creencia, a diferencia de una noticia suelta, necesita que más de una fuente la confirme antes de calar — <strong>legitimidad</strong> (una fuente puede ser un caso aislado; varias hacen que parezca "así son las cosas"), <strong>credibilidad</strong> (cuantas más fuentes independientes repiten lo mismo, más fiable parece, aunque ninguna aporte una prueba nueva), <strong>contagio emocional</strong> (el miedo o la indignación se refuerzan cuando varias personas cercanas los expresan a la vez) y <strong>coordinación</strong> (si creer algo implica actuar en público, conviene ver que otros ya lo han hecho antes de arriesgarse). Está ahí para que el alumnado pueda relacionar cada una con lo que ya ha visto en pantalla al jugar en modo con refuerzo, no como un dato más de la partida.</p>
+
+<h2>Con esto, CONTAGIO se da por cerrado</h2>
+
+<p>Cinco pasos, cada uno con su propia pieza verificada antes de prometer nada: contagio simple con la ventaja real medida por Vosoughi et al. (Paso 1), contagio con refuerzo y el efecto cámara de eco de Centola (Paso 2), el puente de exportación a METIS para poner a prueba una predicción y que falle por una buena razón (Paso 3), un mando explícitamente sin anclar para explorar una pregunta que la investigación aún no ha medido (Paso 5), y una ficha para que quede constancia en papel de con qué reglas y qué parámetros se ha jugado (Paso 4). Nada se ha simulado por simular: cada número que aparece en pantalla, o está anclado a una cita, o está marcado como lo que es.</p>
+
+<p>El código sigue publicado y actualizado en GitHub: <a href="https://github.com/jusevil271/contagio">github.com/jusevil271/contagio</a>.</p>
+
+<h2>Fuentes</h2>
+
+<p>Vosoughi, S., Roy, D. &amp; Aral, S. (2018). «The spread of true and false news online». <em>Science</em>, 359(6380), 1146-1151.<br>
+Centola, D. &amp; Macy, M. (2007). «Complex Contagions and the Weakness of Long Ties».<br>
+Centola, D. (2010). «The Spread of Behavior in an Online Social Network Experiment». <em>Science</em>, 329(5996), 1194-1197.</p>
+
+<hr>
+
+<p><strong>⬇ Lo de aquí abajo NO es parte del artículo — son los campos sueltos de WordPress y las imágenes a subir. Cópialos a su sitio y borra este bloque antes de publicar. ⬇</strong></p>
+
+<p><strong>Imágenes a subir a la biblioteca de medios</strong> (luego sustituye el "src" de cada &lt;img&gt; de arriba por la URL que te dé WordPress):<br>
+- captura_paso5_redes.png → para la primera figura<br>
+- captura_paso4_ficha.png → para la segunda figura</p>
+
+<p><strong>Slug:</strong> contagio-paso-4-y-5-sesgo-algoritmo-ficha-modelo</p>
+
+<p><strong>Extracto / meta descripción</strong> (~155 caracteres):<br>
+Últimas dos piezas de CONTAGIO: un mando marcado como "sin anclar a ningún dato" para explorar el sesgo algorítmico, y una ficha del modelo para el portfolio. Proyecto cerrado.</p>
+
+<p><strong>Palabras clave:</strong> iesmonterroso, aidarac, montesteam, contagio, cienciadedatos, bachillerato, desinformacion, sesgoalgoritmico, transparenciaalgoritmica</p>
