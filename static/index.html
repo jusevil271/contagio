@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONTAGIO — por qué gana la mentira</title>
+<style>
+  :root {
+    --verdad: #2b6cb0;
+    --bulo: #c53030;
+    --gris-nodo: #b9c2cf;
+    --gris-arista: #e6eaf0;
+    --fondo: #f7f8fa;
+    --panel: #ffffff;
+    --borde: #dde2e8;
+    --texto: #1f2937;
+    --texto-suave: #5b6472;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 20px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  header h1 { font-size: 1.5rem; margin: 0 0 4px 0; }
+  header p.sub { margin: 0 0 14px 0; color: var(--texto-suave); font-size: 0.95rem; }
+  .aviso {
+    background: #fff8ea;
+    border: 1px solid #f0ddb0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: #6b5215;
+    margin-bottom: 16px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .controles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: flex-end;
+  }
+  .control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 190px;
+  }
+  .control label { font-size: 0.82rem; color: var(--texto-suave); }
+  .control .valor { font-weight: 600; color: var(--texto); }
+  .control input[type="range"] { width: 100%; }
+  .control input[type="number"] { width: 90px; padding: 4px; border: 1px solid var(--borde); border-radius: 6px; }
+  .botones { display: flex; gap: 8px; align-items: center; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--borde);
+    background: #fff;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 0.88rem;
+    color: var(--texto);
+  }
+  button.primario { background: var(--texto); color: #fff; border-color: var(--texto); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:hover:not(:disabled) { filter: brightness(0.96); }
+  .nota-red { font-size: 0.78rem; color: var(--texto-suave); }
+  .redes { display: flex; gap: 16px; flex-wrap: wrap; }
+  .red-panel { flex: 1 1 300px; text-align: center; }
+  .red-panel h2 { font-size: 1rem; margin: 0 0 8px 0; }
+  .red-panel.a h2 { color: var(--verdad); }
+  .red-panel.b h2 { color: var(--bulo); }
+  canvas#canvasA, canvas#canvasB {
+    width: 100%;
+    max-width: 460px;
+    background: #fdfdfe;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+  }
+  .stat { margin-top: 8px; font-size: 0.9rem; color: var(--texto-suave); }
+  .stat b { color: var(--texto); }
+  #chart { width: 100%; max-width: 968px; background: #fdfdfe; border: 1px solid var(--borde); border-radius: 8px; }
+  .leyenda { display: flex; gap: 18px; justify-content: center; margin-top: 8px; font-size: 0.85rem; }
+  .leyenda span.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+  footer { font-size: 0.75rem; color: var(--texto-suave); line-height: 1.5; margin-top: 20px; }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>CONTAGIO</h1>
+    <p class="sub">Dos redes idénticas, misma semilla de arranque: en una circula una historia verdadera, en la otra un bulo con la misma ventaja de viralidad que ha medido la investigación real. Nadie miente a propósito en el código — y aun así, mira quién gana.</p>
+  </header>
+
+  <div class="aviso">
+    Los nodos solo tienen un estado abstracto — «ha compartido la Historia A» o «ha compartido la Historia B» — nunca un titular generado, real o inventado. Lo que se mide aquí es la estructura de la difusión, no el contenido de ninguna mentira concreta.
+  </div>
+
+  <div class="panel">
+    <div class="controles">
+      <div class="control">
+        <label for="viralSlider">Multiplicador de viralidad del bulo — <span class="valor" id="viralValor">1.7×</span></label>
+        <input type="range" id="viralSlider" min="1" max="3" step="0.1" value="1.7">
+        <span class="nota-red">1.7× = anclado al 70% más de probabilidad de compartirse medido por Vosoughi, Roy &amp; Aral (2018). Se aplica al instante, incluso con la simulación en marcha.</span>
+      </div>
+      <div class="control">
+        <label for="redSlider">Tipo de red — <span class="valor" id="redValor">Aleatoria</span></label>
+        <input type="range" id="redSlider" min="0" max="1" step="0.01" value="0">
+        <span class="nota-red">De aleatoria a agrupada en burbujas (cámaras de eco). Mismo número de nodos y de conexiones en los dos extremos. Requiere «Reiniciar» para aplicarse.</span>
+      </div>
+      <div class="control">
+        <label for="velSlider">Velocidad — <span class="valor" id="velValor">3</span> pasos/s</label>
+        <input type="range" id="velSlider" min="1" max="12" step="1" value="3">
+      </div>
+      <div class="control">
+        <label for="seedInput">Semilla</label>
+        <input type="number" id="seedInput" value="1">
+        <span class="nota-red">Misma semilla = misma red y mismo nodo de partida en las dos historias. Cámbiala o pulsa 🎲 para comparar otra red.</span>
+      </div>
+      <div class="botones">
+        <button id="btnPlay" class="primario">▶ Jugar</button>
+        <button id="btnReset">⟳ Reiniciar</button>
+        <button id="btnDado" title="Nueva semilla al azar">🎲</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="redes">
+      <div class="red-panel a">
+        <h2>Historia A — la verdad</h2>
+        <canvas id="canvasA" width="460" height="460"></canvas>
+        <div class="stat">Informados: <b><span id="countA">0</span></b> / <span id="totalA">200</span></div>
+      </div>
+      <div class="red-panel b">
+        <h2>Historia B — el bulo</h2>
+        <canvas id="canvasB" width="460" height="460"></canvas>
+        <div class="stat">Informados: <b><span id="countB">0</span></b> / <span id="totalB">200</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <canvas id="chart" width="968" height="220"></canvas>
+    <div class="leyenda">
+      <span><span class="punto" style="background:var(--verdad)"></span>Historia A (verdad)</span>
+      <span><span class="punto" style="background:var(--bulo)"></span>Historia B (bulo)</span>
+      <span id="pasoActual">Paso: 0</span>
+    </div>
+  </div>
+
+  <footer>
+    <p><b>Fuente del multiplicador de viralidad:</b> Vosoughi, S., Roy, D. &amp; Aral, S. (2018). «The spread of true and false news online». <i>Science</i>, 359(6380), 1146-1151. 126.000 cadenas de noticias en Twitter, verificadas por seis organizaciones independientes de fact-checking: las noticias falsas tuvieron un 70% más de probabilidad de ser retuiteadas, y el efecto se mantiene al quitar los bots del análisis.</p>
+    <p><b>Marco teórico del contagio y las burbujas:</b> Granovetter, M. (1973), «The Strength of Weak Ties»; Centola, D. &amp; Macy, M. (2007), «Complex Contagions and the Weakness of Long Ties»; Centola, D. (2010), «The Spread of Behavior in an Online Social Network Experiment», <i>Science</i>, 329(5996), 1194-1197.</p>
+    <p><b>Patrón de arquitectura del contagio simple</b> consultado en el modelo NetLogo «Virus on a Network» (Stonedahl &amp; Wilensky, 2008), sin reutilizar su código.</p>
+    <p><b>Notas técnicas, no empíricas:</b> el tamaño de la red (200 nodos, grado medio 6, 10 comunidades) y la probabilidad base de contagio (0,20 por paso y por vecino para la verdad) son parámetros de implementación elegidos y verificados con simulaciones propias para que la red opere cerca de su umbral epidémico — no son un hallazgo citado, a diferencia del multiplicador de 1,7×. Cada nodo informado intenta contagiar a cada vecino no informado una única vez, cuando recibe la historia por primera vez.</p>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Parámetros del modelo (Paso 1: contagio simple) ----------
+  const N = 200;
+  const AVG_DEGREE = 6;
+  const K_COMUNIDADES = 10;
+  const P_BASE_VERDAD = 0.20; // probabilidad de contagio por arista y por intento (implementación, ver nota técnica en el pie)
+  const MAX_BUBBLE_FRACTION = 0.92; // el extremo "burbujas" del slider (no 1.0, para no arriesgar comunidades sueltas)
+  const MAX_PASOS_SEGURIDAD = 400;
+
+  // ---------- PRNG determinista (mulberry32) ----------
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- Generación de la red ----------
+  // bubbleFraction=0 -> aristas repartidas al azar entre cualquier par de nodos.
+  // bubbleFraction=MAX_BUBBLE_FRACTION -> aristas casi todas dentro de la misma comunidad.
+  // Mismo número de nodos y de aristas en los dos extremos, solo cambia el reparto.
+  function generarRed(n, avgDegree, kComunidades, bubbleFraction, rng) {
+    const comunidad = new Array(n);
+    const porComunidad = {};
+    for (let i = 0; i < n; i++) {
+      const c = Math.floor(rng() * kComunidades);
+      comunidad[i] = c;
+      (porComunidad[c] = porComunidad[c] || []).push(i);
+    }
+    const targetEdges = Math.floor(n * avgDegree / 2);
+    const vistas = new Set();
+    const adj = Array.from({ length: n }, () => new Set());
+    let intentos = 0;
+    const maxIntentos = targetEdges * 60;
+    while (vistas.size < targetEdges && intentos < maxIntentos) {
+      intentos++;
+      let a, b;
+      if (rng() < bubbleFraction) {
+        const c = Math.floor(rng() * kComunidades);
+        const pool = porComunidad[c];
+        if (!pool || pool.length < 2) continue;
+        a = pool[Math.floor(rng() * pool.length)];
+        do { b = pool[Math.floor(rng() * pool.length)]; } while (b === a);
+      } else {
+        a = Math.floor(rng() * n);
+        b = Math.floor(rng() * n);
+      }
+      if (a === b) continue;
+      const key = a < b ? a + "-" + b : b + "-" + a;
+      if (vistas.has(key)) continue;
+      vistas.add(key);
+      adj[a].add(b);
+      adj[b].add(a);
+    }
+    return { adj, comunidad, edgeCount: vistas.size };
+  }
+
+  // ---------- Layout de muelles (Fruchterman-Reingold simplificado) ----------
+  function calcularLayout(n, adj, width, height, rng, iteraciones) {
+    const pos = new Array(n);
+    for (let i = 0; i < n; i++) pos[i] = { x: rng() * width, y: rng() * height };
+    const area = width * height;
+    const k = Math.sqrt(area / n) * 0.9;
+    let temperatura = width / 10;
+    for (let iter = 0; iter < iteraciones; iter++) {
+      const dx_ = new Float64Array(n), dy_ = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let dx = pos[i].x - pos[j].x;
+          let dy = pos[i].y - pos[j].y;
+          let dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+          const fuerza = (k * k) / dist;
+          const fx = (dx / dist) * fuerza, fy = (dy / dist) * fuerza;
+          dx_[i] += fx; dy_[i] += fy;
+          dx_[j] -= fx; dy_[j] -= fy;
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        for (const j of adj[i]) {
+          if (j <= i) continue;
+          let dx = pos[i].x - pos[j].x;
+          let dy = pos[i].y - pos[j].y;
+          let dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+          const fuerza = (dist * dist) / k;
+          const fx = (dx / dist) * fuerza, fy = (dy / dist) * fuerza;
+          dx_[i] -= fx; dy_[i] -= fy;
+          dx_[j] += fx; dy_[j] += fy;
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        let dx = dx_[i], dy = dy_[i];
+        let dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        const mov = Math.min(dist, temperatura);
+        pos[i].x += (dx / dist) * mov;
+        pos[i].y += (dy / dist) * mov;
+        pos[i].x = Math.max(14, Math.min(width - 14, pos[i].x));
+        pos[i].y = Math.max(14, Math.min(height - 14, pos[i].y));
+      }
+      temperatura *= 0.97;
+    }
+    return pos;
+  }
+
+  // ---------- Estado de contagio simple (un único intento por vecino) ----------
+  function crearEstadoContagio(adj, n, startNode, p, rng) {
+    const informado = new Uint8Array(n);
+    informado[startNode] = 1;
+    return { adj, n, informado, frontera: new Set([startNode]), p, rng, terminado: false, historia: [1] };
+  }
+  function pasoContagion(estado) {
+    if (estado.terminado) return;
+    const nuevaFrontera = new Set();
+    for (const nodo of estado.frontera) {
+      for (const vecino of estado.adj[nodo]) {
+        if (!estado.informado[vecino] && estado.rng() < estado.p) {
+          estado.informado[vecino] = 1;
+          nuevaFrontera.add(vecino);
+        }
+      }
+    }
+    estado.frontera = nuevaFrontera;
+    let total = 0;
+    for (let i = 0; i < estado.n; i++) total += estado.informado[i];
+    estado.historia.push(total);
+    if (nuevaFrontera.size === 0) estado.terminado = true;
+  }
+
+  // ---------- Aplicación ----------
+  const app = {
+    seedRed: 1,
+    bubbleFraction: 0,
+    multiplicador: 1.7,
+    velocidad: 3,
+    corriendo: false,
+    timer: null,
+    paso: 0,
+    red: null,
+    pos: null,
+    estadoA: null,
+    estadoB: null,
+  };
+
+  const canvasA = document.getElementById("canvasA");
+  const canvasB = document.getElementById("canvasB");
+  const ctxA = canvasA.getContext("2d");
+  const ctxB = canvasB.getContext("2d");
+  const chartCanvas = document.getElementById("chart");
+  const chartCtx = chartCanvas.getContext("2d");
+
+  function regenerar() {
+    pararSimulacion();
+    const rngRed = mulberry32(app.seedRed);
+    app.red = generarRed(N, AVG_DEGREE, K_COMUNIDADES, app.bubbleFraction, rngRed);
+    app.pos = calcularLayout(N, app.red.adj, canvasA.width, canvasA.height, mulberry32(app.seedRed + 999), 300);
+    const startNode = Math.floor(rngRed() * N);
+    // RNGs de contagio independientes por historia, derivados de la misma semilla para poder repetir la comparación
+    app.estadoA = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD, mulberry32(app.seedRed * 2 + 1));
+    app.estadoB = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD * app.multiplicador, mulberry32(app.seedRed * 2 + 2));
+    app.paso = 0;
+    dibujarTodo();
+  }
+
+  function dibujarRed(ctx, canvas, adj, pos, informado, colorInformado) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "#e6eaf0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < pos.length; i++) {
+      for (const j of adj[i]) {
+        if (j <= i) continue;
+        ctx.moveTo(pos[i].x, pos[i].y);
+        ctx.lineTo(pos[j].x, pos[j].y);
+      }
+    }
+    ctx.stroke();
+    for (let i = 0; i < pos.length; i++) {
+      ctx.beginPath();
+      ctx.arc(pos[i].x, pos[i].y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = informado[i] ? colorInformado : "#b9c2cf";
+      ctx.fill();
+    }
+  }
+
+  function dibujarChart() {
+    const w = chartCanvas.width, h = chartCanvas.height;
+    chartCtx.clearRect(0, 0, w, h);
+    const margen = { left: 40, right: 10, top: 10, bottom: 22 };
+    const plotW = w - margen.left - margen.right;
+    const plotH = h - margen.top - margen.bottom;
+    const histA = app.estadoA.historia, histB = app.estadoB.historia;
+    const maxPasos = Math.max(histA.length, histB.length, 2);
+
+    // ejes
+    chartCtx.strokeStyle = "#dde2e8";
+    chartCtx.beginPath();
+    chartCtx.moveTo(margen.left, margen.top);
+    chartCtx.lineTo(margen.left, margen.top + plotH);
+    chartCtx.lineTo(margen.left + plotW, margen.top + plotH);
+    chartCtx.stroke();
+    chartCtx.fillStyle = "#5b6472";
+    chartCtx.font = "11px sans-serif";
+    chartCtx.fillText("0", margen.left - 14, margen.top + plotH + 4);
+    chartCtx.fillText(String(N), margen.left - 26, margen.top + 8);
+    chartCtx.fillText("paso " + (maxPasos - 1), margen.left + plotW - 40, margen.top + plotH + 16);
+
+    function trazar(hist, color) {
+      chartCtx.strokeStyle = color;
+      chartCtx.lineWidth = 2;
+      chartCtx.beginPath();
+      for (let i = 0; i < hist.length; i++) {
+        const x = margen.left + (i / (maxPasos - 1 || 1)) * plotW;
+        const y = margen.top + plotH - (hist[i] / N) * plotH;
+        if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+      }
+      chartCtx.stroke();
+    }
+    trazar(histA, "#2b6cb0");
+    trazar(histB, "#c53030");
+  }
+
+  function dibujarTodo() {
+    dibujarRed(ctxA, canvasA, app.red.adj, app.pos, app.estadoA.informado, "#2b6cb0");
+    dibujarRed(ctxB, canvasB, app.red.adj, app.pos, app.estadoB.informado, "#c53030");
+    dibujarChart();
+    document.getElementById("countA").textContent = app.estadoA.historia[app.estadoA.historia.length - 1];
+    document.getElementById("countB").textContent = app.estadoB.historia[app.estadoB.historia.length - 1];
+    document.getElementById("pasoActual").textContent = "Paso: " + app.paso;
+  }
+
+  function tick() {
+    if (!app.estadoA.terminado) pasoContagion(app.estadoA);
+    if (!app.estadoB.terminado) pasoContagion(app.estadoB);
+    app.paso++;
+    dibujarTodo();
+    if ((app.estadoA.terminado && app.estadoB.terminado) || app.paso >= MAX_PASOS_SEGURIDAD) {
+      pararSimulacion();
+    }
+  }
+
+  function iniciarSimulacion() {
+    if (app.corriendo) return;
+    app.corriendo = true;
+    document.getElementById("btnPlay").textContent = "⏸ Pausa";
+    app.timer = setInterval(tick, 1000 / app.velocidad);
+  }
+  function pararSimulacion() {
+    app.corriendo = false;
+    document.getElementById("btnPlay").textContent = "▶ Jugar";
+    if (app.timer) { clearInterval(app.timer); app.timer = null; }
+  }
+
+  // ---------- Controles ----------
+  const viralSlider = document.getElementById("viralSlider");
+  const viralValor = document.getElementById("viralValor");
+  viralSlider.addEventListener("input", () => {
+    app.multiplicador = parseFloat(viralSlider.value);
+    viralValor.textContent = app.multiplicador.toFixed(1) + "×";
+    if (app.estadoB) app.estadoB.p = P_BASE_VERDAD * app.multiplicador; // se aplica al instante
+  });
+
+  const redSlider = document.getElementById("redSlider");
+  const redValor = document.getElementById("redValor");
+  redSlider.addEventListener("input", () => {
+    app.bubbleFraction = parseFloat(redSlider.value) * MAX_BUBBLE_FRACTION;
+    const pct = Math.round(parseFloat(redSlider.value) * 100);
+    redValor.textContent = pct === 0 ? "Aleatoria" : (pct === 100 ? "Burbujas" : "Mixta (" + pct + "% burbujas)");
+  });
+
+  const velSlider = document.getElementById("velSlider");
+  const velValor = document.getElementById("velValor");
+  velSlider.addEventListener("input", () => {
+    app.velocidad = parseFloat(velSlider.value);
+    velValor.textContent = app.velocidad;
+    if (app.corriendo) { clearInterval(app.timer); app.timer = setInterval(tick, 1000 / app.velocidad); }
+  });
+
+  const seedInput = document.getElementById("seedInput");
+  seedInput.addEventListener("change", () => {
+    app.seedRed = parseInt(seedInput.value, 10) || 1;
+  });
+
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    if (app.corriendo) pararSimulacion(); else iniciarSimulacion();
+  });
+  document.getElementById("btnReset").addEventListener("click", regenerar);
+  document.getElementById("btnDado").addEventListener("click", () => {
+    app.seedRed = Math.floor(Math.random() * 1000000);
+    seedInput.value = app.seedRed;
+    regenerar();
+  });
+
+  // ---------- Arranque ----------
+  regenerar();
+})();
+</script>
+</body>
+</html>
