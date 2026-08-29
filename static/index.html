@@ -87,6 +87,9 @@
   }
   .stat { margin-top: 8px; font-size: 0.9rem; color: var(--texto-suave); }
   .stat b { color: var(--texto); }
+  .stat.sub-stat { margin-top: 2px; font-size: 0.8rem; }
+  .toggle-line { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--texto); }
+  .toggle-line input { width: auto; }
   #chart { width: 100%; max-width: 968px; background: #fdfdfe; border: 1px solid var(--borde); border-radius: 8px; }
   .leyenda { display: flex; gap: 18px; justify-content: center; margin-top: 8px; font-size: 0.85rem; }
   .leyenda span.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
@@ -123,6 +126,11 @@
         <input type="range" id="velSlider" min="1" max="12" step="1" value="3">
       </div>
       <div class="control">
+        <label for="creenciaToggle">Modo de contagio</label>
+        <label class="toggle-line"><input type="checkbox" id="creenciaToggle"> <span id="creenciaValor">Simple (Paso 1)</span></label>
+        <span class="nota-red">Con refuerzo = hace falta más de un vecino ya informado para contagiarte (Centola). Requiere «Reiniciar».</span>
+      </div>
+      <div class="control">
         <label for="seedInput">Semilla</label>
         <input type="number" id="seedInput" value="1">
         <span class="nota-red">Misma semilla = misma red y mismo nodo de partida en las dos historias. Cámbiala o pulsa 🎲 para comparar otra red.</span>
@@ -141,11 +149,13 @@
         <h2>Historia A — la verdad</h2>
         <canvas id="canvasA" width="460" height="460"></canvas>
         <div class="stat">Informados: <b><span id="countA">0</span></b> / <span id="totalA">200</span></div>
+        <div class="stat sub-stat" id="comStatA" hidden>En tu burbuja de origen: <b><span id="comA">0</span></b></div>
       </div>
       <div class="red-panel b">
         <h2>Historia B — el bulo</h2>
         <canvas id="canvasB" width="460" height="460"></canvas>
         <div class="stat">Informados: <b><span id="countB">0</span></b> / <span id="totalB">200</span></div>
+        <div class="stat sub-stat" id="comStatB" hidden>En tu burbuja de origen: <b><span id="comB">0</span></b></div>
       </div>
     </div>
   </div>
@@ -163,7 +173,7 @@
     <p><b>Fuente del multiplicador de viralidad:</b> Vosoughi, S., Roy, D. &amp; Aral, S. (2018). «The spread of true and false news online». <i>Science</i>, 359(6380), 1146-1151. 126.000 cadenas de noticias en Twitter, verificadas por seis organizaciones independientes de fact-checking: las noticias falsas tuvieron un 70% más de probabilidad de ser retuiteadas, y el efecto se mantiene al quitar los bots del análisis.</p>
     <p><b>Marco teórico del contagio y las burbujas:</b> Granovetter, M. (1973), «The Strength of Weak Ties»; Centola, D. &amp; Macy, M. (2007), «Complex Contagions and the Weakness of Long Ties»; Centola, D. (2010), «The Spread of Behavior in an Online Social Network Experiment», <i>Science</i>, 329(5996), 1194-1197.</p>
     <p><b>Patrón de arquitectura del contagio simple</b> consultado en el modelo NetLogo «Virus on a Network» (Stonedahl &amp; Wilensky, 2008), sin reutilizar su código.</p>
-    <p><b>Notas técnicas, no empíricas:</b> el tamaño de la red (200 nodos, grado medio 6, 10 comunidades) y la probabilidad base de contagio (0,20 por paso y por vecino para la verdad) son parámetros de implementación elegidos y verificados con simulaciones propias para que la red opere cerca de su umbral epidémico — no son un hallazgo citado, a diferencia del multiplicador de 1,7×. Cada nodo informado intenta contagiar a cada vecino no informado una única vez, cuando recibe la historia por primera vez.</p>
+    <p><b>Notas técnicas, no empíricas:</b> el tamaño de la red (200 nodos, grado medio 6, 10 comunidades) y las probabilidades base de contagio (0,20 por vecino en modo simple; 0,5 por «nuevo vecino informado» en modo con refuerzo, para la verdad) son parámetros de implementación elegidos y verificados con simulaciones propias — no son un hallazgo citado, a diferencia del multiplicador de 1,7×. En <b>modo simple</b>, cada nodo informado intenta contagiar a cada vecino no informado una única vez. En <b>modo con refuerzo</b>, un nodo necesita al menos 2 vecinos ya informados, y solo recibe una oportunidad de contagiarse cada vez que se informa un vecino nuevo suyo (no en cada paso de tiempo) — así el multiplicador de viralidad sigue importando aunque la simulación corra mucho tiempo. En este modo, la comparación empieza con un pequeño grupo ya "creyente" (un nodo y varios de sus contactos directos), no con uno solo: con contagio con refuerzo, ningún vecino de un único nodo puede alcanzar nunca el umbral de 2, así que hace falta una pequeña masa crítica inicial, tal como exige la propia teoría de Centola.</p>
   </footer>
 
 </div>
@@ -172,11 +182,14 @@
 (function () {
   "use strict";
 
-  // ---------- Parámetros del modelo (Paso 1: contagio simple) ----------
+  // ---------- Parámetros del modelo ----------
   const N = 200;
   const AVG_DEGREE = 6;
   const K_COMUNIDADES = 10;
-  const P_BASE_VERDAD = 0.20; // probabilidad de contagio por arista y por intento (implementación, ver nota técnica en el pie)
+  const P_BASE_VERDAD_SIMPLE = 0.20; // Paso 1: probabilidad de contagio por arista y por intento (implementación, ver nota técnica en el pie)
+  const P_BASE_VERDAD_CREENCIA = 0.5; // Paso 2: probabilidad por cada nuevo vecino informado, una vez alcanzado el umbral
+  const UMBRAL_CREENCIA = 2; // nº mínimo de vecinos informados para poder contagiarse en modo con refuerzo
+  const N_SEMILLA_EXTRA_CREENCIA = 4; // vecinos directos del nodo de partida que empiezan ya informados (masa crítica inicial)
   const MAX_BUBBLE_FRACTION = 0.92; // el extremo "burbujas" del slider (no 1.0, para no arriesgar comunidades sueltas)
   const MAX_PASOS_SEGURIDAD = 400;
 
@@ -301,12 +314,57 @@
     if (nuevaFrontera.size === 0) estado.terminado = true;
   }
 
+  // ---------- Semilla inicial para contagio con refuerzo (masa crítica) ----------
+  // Con umbral >= 2, ningún vecino de un único nodo puede alcanzar nunca el umbral
+  // contando solo con ese nodo — hace falta un pequeño grupo ya informado desde el principio.
+  function semillaCreencia(adj, startNode, nExtra, rng) {
+    const vecinos = Array.from(adj[startNode]);
+    // barajado de Fisher-Yates con el rng seedeado, para que sea reproducible
+    for (let i = vecinos.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [vecinos[i], vecinos[j]] = [vecinos[j], vecinos[i]];
+    }
+    const semilla = new Set([startNode, ...vecinos.slice(0, nExtra)]);
+    return semilla;
+  }
+
+  // ---------- Estado de contagio con refuerzo (umbral de vecinos + una oportunidad por cada nuevo vecino informado) ----------
+  function crearEstadoCreencia(adj, n, semilla, umbral, p, rng) {
+    const informado = new Uint8Array(n);
+    for (const s of semilla) informado[s] = 1;
+    const ultimoK = new Int16Array(n).fill(-1);
+    let total = 0;
+    for (let i = 0; i < n; i++) total += informado[i];
+    return { adj, n, informado, ultimoK, umbral, p, rng, terminado: false, historia: [total] };
+  }
+  function pasoCreencia(estado) {
+    if (estado.terminado) return;
+    const nuevos = [];
+    for (let i = 0; i < estado.n; i++) {
+      if (estado.informado[i]) continue;
+      let k = 0;
+      for (const vecino of estado.adj[i]) if (estado.informado[vecino]) k++;
+      if (k >= estado.umbral && k > estado.ultimoK[i]) {
+        estado.ultimoK[i] = k;
+        if (estado.rng() < estado.p) nuevos.push(i);
+      } else if (k > estado.ultimoK[i]) {
+        estado.ultimoK[i] = k; // aún no llega al umbral, no consume oportunidad
+      }
+    }
+    for (const i of nuevos) estado.informado[i] = 1;
+    let total = 0;
+    for (let i = 0; i < estado.n; i++) total += estado.informado[i];
+    estado.historia.push(total);
+    if (nuevos.length === 0) estado.terminado = true; // nadie nuevo esta vez: con este mecanismo, no cambiará por sí solo más adelante
+  }
+
   // ---------- Aplicación ----------
   const app = {
     seedRed: 1,
     bubbleFraction: 0,
     multiplicador: 1.7,
     velocidad: 3,
+    modoCreencia: false,
     corriendo: false,
     timer: null,
     paso: 0,
@@ -314,6 +372,7 @@
     pos: null,
     estadoA: null,
     estadoB: null,
+    miembrosComunidad: null,
   };
 
   const canvasA = document.getElementById("canvasA");
@@ -330,8 +389,20 @@
     app.pos = calcularLayout(N, app.red.adj, canvasA.width, canvasA.height, mulberry32(app.seedRed + 999), 300);
     const startNode = Math.floor(rngRed() * N);
     // RNGs de contagio independientes por historia, derivados de la misma semilla para poder repetir la comparación
-    app.estadoA = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD, mulberry32(app.seedRed * 2 + 1));
-    app.estadoB = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD * app.multiplicador, mulberry32(app.seedRed * 2 + 2));
+    if (app.modoCreencia) {
+      const semilla = semillaCreencia(app.red.adj, startNode, N_SEMILLA_EXTRA_CREENCIA, mulberry32(app.seedRed + 555));
+      app.estadoA = crearEstadoCreencia(app.red.adj, N, semilla, UMBRAL_CREENCIA, P_BASE_VERDAD_CREENCIA, mulberry32(app.seedRed * 2 + 1));
+      app.estadoB = crearEstadoCreencia(app.red.adj, N, semilla, UMBRAL_CREENCIA, Math.min(1, P_BASE_VERDAD_CREENCIA * app.multiplicador), mulberry32(app.seedRed * 2 + 2));
+      const miComunidad = app.red.comunidad[startNode];
+      app.miembrosComunidad = [];
+      for (let i = 0; i < N; i++) if (app.red.comunidad[i] === miComunidad) app.miembrosComunidad.push(i);
+    } else {
+      app.estadoA = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD_SIMPLE, mulberry32(app.seedRed * 2 + 1));
+      app.estadoB = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD_SIMPLE * app.multiplicador, mulberry32(app.seedRed * 2 + 2));
+      app.miembrosComunidad = null;
+    }
+    document.getElementById("comStatA").hidden = !app.modoCreencia;
+    document.getElementById("comStatB").hidden = !app.modoCreencia;
     app.paso = 0;
     dibujarTodo();
   }
@@ -401,11 +472,19 @@
     document.getElementById("countA").textContent = app.estadoA.historia[app.estadoA.historia.length - 1];
     document.getElementById("countB").textContent = app.estadoB.historia[app.estadoB.historia.length - 1];
     document.getElementById("pasoActual").textContent = "Paso: " + app.paso;
+    if (app.modoCreencia && app.miembrosComunidad) {
+      const total = app.miembrosComunidad.length;
+      let ca = 0, cb = 0;
+      for (const i of app.miembrosComunidad) { if (app.estadoA.informado[i]) ca++; if (app.estadoB.informado[i]) cb++; }
+      document.getElementById("comA").textContent = ca + " / " + total + " (" + Math.round(100 * ca / total) + "%)";
+      document.getElementById("comB").textContent = cb + " / " + total + " (" + Math.round(100 * cb / total) + "%)";
+    }
   }
 
   function tick() {
-    if (!app.estadoA.terminado) pasoContagion(app.estadoA);
-    if (!app.estadoB.terminado) pasoContagion(app.estadoB);
+    const paso = app.modoCreencia ? pasoCreencia : pasoContagion;
+    if (!app.estadoA.terminado) paso(app.estadoA);
+    if (!app.estadoB.terminado) paso(app.estadoB);
     app.paso++;
     dibujarTodo();
     if ((app.estadoA.terminado && app.estadoB.terminado) || app.paso >= MAX_PASOS_SEGURIDAD) {
@@ -431,7 +510,10 @@
   viralSlider.addEventListener("input", () => {
     app.multiplicador = parseFloat(viralSlider.value);
     viralValor.textContent = app.multiplicador.toFixed(1) + "×";
-    if (app.estadoB) app.estadoB.p = P_BASE_VERDAD * app.multiplicador; // se aplica al instante
+    if (app.estadoB) { // se aplica al instante
+      const base = app.modoCreencia ? P_BASE_VERDAD_CREENCIA : P_BASE_VERDAD_SIMPLE;
+      app.estadoB.p = Math.min(1, base * app.multiplicador);
+    }
   });
 
   const redSlider = document.getElementById("redSlider");
@@ -453,6 +535,13 @@
   const seedInput = document.getElementById("seedInput");
   seedInput.addEventListener("change", () => {
     app.seedRed = parseInt(seedInput.value, 10) || 1;
+  });
+
+  const creenciaToggle = document.getElementById("creenciaToggle");
+  const creenciaValor = document.getElementById("creenciaValor");
+  creenciaToggle.addEventListener("change", () => {
+    app.modoCreencia = creenciaToggle.checked;
+    creenciaValor.textContent = app.modoCreencia ? "Con refuerzo (Paso 2)" : "Simple (Paso 1)";
   });
 
   document.getElementById("btnPlay").addEventListener("click", () => {
