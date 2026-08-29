@@ -139,8 +139,12 @@
         <button id="btnPlay" class="primario">▶ Jugar</button>
         <button id="btnReset">⟳ Reiniciar</button>
         <button id="btnDado" title="Nueva semilla al azar">🎲</button>
+        <button id="btnExportar" title="Descarga paso, informados_verdad e informados_bulo de toda la partida">⬇ Exportar CSV</button>
       </div>
     </div>
+    <p class="nota-red" style="margin-top:8px;">
+      El CSV tiene una fila por paso desde el último «Reiniciar». Súbelo a <strong>METIS</strong> (puerto 8015) e intenta predecir con una recta cuántos informados habrá veinte pasos por delante — la curva del bulo tiene forma de S (crece, se dispara, se satura), así que es bastante probable que la recta no acierte. Ese fallo es la lección, no un defecto.
+    </p>
   </div>
 
   <div class="panel">
@@ -553,6 +557,34 @@
     seedInput.value = app.seedRed;
     regenerar();
   });
+
+  // ---------- Puente con METIS (Paso 3): paso, informados_verdad, informados_bulo. ----------
+  // Igual que en BIOTOPO: el navegador dispara la descarga con un Blob y un
+  // enlace temporal, cero endpoints nuevos en main.py. Las dos historias
+  // pueden tener distinto número de pasos registrados si una terminó antes
+  // que la otra (ya no cambia, así que se rellena con su último valor).
+  function exportarCSV() {
+    const histA = app.estadoA.historia;
+    const histB = app.estadoB.historia;
+    const pasos = Math.max(histA.length, histB.length);
+    const lineas = ["paso,informados_verdad,informados_bulo"];
+    for (let i = 0; i < pasos; i++) {
+      const va = i < histA.length ? histA[i] : histA[histA.length - 1];
+      const vb = i < histB.length ? histB[i] : histB[histB.length - 1];
+      lineas.push([i, va, vb].join(","));
+    }
+    const csv = lineas.join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "contagio_partida.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  document.getElementById("btnExportar").addEventListener("click", exportarCSV);
 
   // ---------- Arranque ----------
   regenerar();
