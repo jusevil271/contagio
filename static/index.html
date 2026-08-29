@@ -95,6 +95,30 @@
   .leyenda span.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
   footer { font-size: 0.75rem; color: var(--texto-suave); line-height: 1.5; margin-top: 20px; }
   footer p { margin: 4px 0; }
+
+  /* Paso 4: la ficha imprimible no se ve en pantalla — solo existe para
+     cuando se pulsa el botón (que llama a window.print()), momento en el
+     que se oculta todo lo demás. Mismo patrón que en BIOTOPO. */
+  #fichaImprimible { display: none; }
+  @media print {
+    body > *:not(#fichaImprimible) { display: none !important; }
+    #fichaImprimible {
+      display: block !important;
+      color: #000;
+      background: #fff;
+      font-family: system-ui, "Segoe UI", Arial, sans-serif;
+    }
+    #fichaImprimible h1 { font-size: 1.3rem; margin-bottom: 4px; }
+    #fichaImprimible h2 { font-size: 1rem; margin: 18px 0 6px; }
+    #fichaImprimible table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    #fichaImprimible th, #fichaImprimible td {
+      border: 1px solid #999;
+      padding: 5px 8px;
+      font-size: .82rem;
+      text-align: left;
+      vertical-align: top;
+    }
+  }
 </style>
 </head>
 <body>
@@ -115,6 +139,11 @@
         <label for="viralSlider">Multiplicador de viralidad del bulo — <span class="valor" id="viralValor">1.7×</span></label>
         <input type="range" id="viralSlider" min="1" max="3" step="0.1" value="1.7">
         <span class="nota-red">1.7× = anclado al 70% más de probabilidad de compartirse medido por Vosoughi, Roy &amp; Aral (2018). Se aplica al instante, incluso con la simulación en marcha.</span>
+      </div>
+      <div class="control">
+        <label for="sesgoSlider">Sesgo del algoritmo (además del multiplicador) — <span class="valor" id="sesgoValor">Apagado</span></label>
+        <input type="range" id="sesgoSlider" min="0" max="2" step="0.1" value="0">
+        <span class="nota-red">Control exploratorio, sin anclar a ningún dato — a diferencia del mando de arriba. En 0 (por defecto) no cambia nada respecto a los pasos anteriores. Simula qué pasaría si, además de que la gente comparta más el bulo, un algoritmo de recomendación lo empujara todavía más.</span>
       </div>
       <div class="control">
         <label for="redSlider">Tipo de red — <span class="valor" id="redValor">Aleatoria</span></label>
@@ -140,10 +169,14 @@
         <button id="btnReset">⟳ Reiniciar</button>
         <button id="btnDado" title="Nueva semilla al azar">🎲</button>
         <button id="btnExportar" title="Descarga paso, informados_verdad e informados_bulo de toda la partida">⬇ Exportar CSV</button>
+        <button id="btnFicha" title="Abre el diálogo de imprimir con la ficha del modelo y los parámetros de esta partida">🖨 Ficha del modelo</button>
       </div>
     </div>
     <p class="nota-red" style="margin-top:8px;">
       El CSV tiene una fila por paso desde el último «Reiniciar». Súbelo a <strong>METIS</strong> (puerto 8015) e intenta predecir con una recta cuántos informados habrá veinte pasos por delante — la curva del bulo tiene forma de S (crece, se dispara, se satura), así que es bastante probable que la recta no acierte. Ese fallo es la lección, no un defecto.
+    </p>
+    <p class="nota-red" style="margin-top:4px;">
+      «Ficha del modelo» genera una hoja para el portfolio con la tabla de reglas, los parámetros exactos de esta partida (incluida la semilla) y el estado en el momento de imprimir. Imprime en papel o guarda como PDF desde el propio diálogo del navegador.
     </p>
   </div>
 
@@ -178,9 +211,12 @@
     <p><b>Marco teórico del contagio y las burbujas:</b> Granovetter, M. (1973), «The Strength of Weak Ties»; Centola, D. &amp; Macy, M. (2007), «Complex Contagions and the Weakness of Long Ties»; Centola, D. (2010), «The Spread of Behavior in an Online Social Network Experiment», <i>Science</i>, 329(5996), 1194-1197.</p>
     <p><b>Patrón de arquitectura del contagio simple</b> consultado en el modelo NetLogo «Virus on a Network» (Stonedahl &amp; Wilensky, 2008), sin reutilizar su código.</p>
     <p><b>Notas técnicas, no empíricas:</b> el tamaño de la red (200 nodos, grado medio 6, 10 comunidades) y las probabilidades base de contagio (0,20 por vecino en modo simple; 0,5 por «nuevo vecino informado» en modo con refuerzo, para la verdad) son parámetros de implementación elegidos y verificados con simulaciones propias — no son un hallazgo citado, a diferencia del multiplicador de 1,7×. En <b>modo simple</b>, cada nodo informado intenta contagiar a cada vecino no informado una única vez. En <b>modo con refuerzo</b>, un nodo necesita al menos 2 vecinos ya informados, y solo recibe una oportunidad de contagiarse cada vez que se informa un vecino nuevo suyo (no en cada paso de tiempo) — así el multiplicador de viralidad sigue importando aunque la simulación corra mucho tiempo. En este modo, la comparación empieza con un pequeño grupo ya "creyente" (un nodo y varios de sus contactos directos), no con uno solo: con contagio con refuerzo, ningún vecino de un único nodo puede alcanzar nunca el umbral de 2, así que hace falta una pequeña masa crítica inicial, tal como exige la propia teoría de Centola.</p>
+    <p><b>Sesgo del algoritmo:</b> este mando, a diferencia del multiplicador de viralidad, no está anclado a ninguna medición citada — no existe una cifra publicada que diga «un sistema de recomendación amplifica el contenido falso exactamente un X%». Está en 0 por defecto para no alterar nada de lo ya verificado en los Pasos 1 y 2, y sirve para explorar una pregunta distinta: ¿qué pasaría si, además de que las personas compartan más un bulo, un algoritmo de recomendación lo empujara todavía más? Es un objeto de estudio sobre transparencia y sesgo algorítmico, no un dato verificado.</p>
   </footer>
 
 </div>
+
+<div id="fichaImprimible"></div>
 
 <script>
 (function () {
@@ -367,6 +403,7 @@
     seedRed: 1,
     bubbleFraction: 0,
     multiplicador: 1.7,
+    sesgoAlgoritmo: 0, // Paso 5: sesgo del algoritmo, exploratorio y sin anclar (ver nota en el pie)
     velocidad: 3,
     modoCreencia: false,
     corriendo: false,
@@ -378,6 +415,13 @@
     estadoB: null,
     miembrosComunidad: null,
   };
+
+  // Paso 5: el sesgo del algoritmo se aplica multiplicando, no sumando, sobre
+  // el mismo multiplicador de viralidad — en 0 (por defecto), (1 + 0) = 1, así
+  // que el resultado es idéntico al de los Pasos 1-3 sin tocar este mando.
+  function multiplicadorEfectivo() {
+    return app.multiplicador * (1 + app.sesgoAlgoritmo);
+  }
 
   const canvasA = document.getElementById("canvasA");
   const canvasB = document.getElementById("canvasB");
@@ -396,13 +440,13 @@
     if (app.modoCreencia) {
       const semilla = semillaCreencia(app.red.adj, startNode, N_SEMILLA_EXTRA_CREENCIA, mulberry32(app.seedRed + 555));
       app.estadoA = crearEstadoCreencia(app.red.adj, N, semilla, UMBRAL_CREENCIA, P_BASE_VERDAD_CREENCIA, mulberry32(app.seedRed * 2 + 1));
-      app.estadoB = crearEstadoCreencia(app.red.adj, N, semilla, UMBRAL_CREENCIA, Math.min(1, P_BASE_VERDAD_CREENCIA * app.multiplicador), mulberry32(app.seedRed * 2 + 2));
+      app.estadoB = crearEstadoCreencia(app.red.adj, N, semilla, UMBRAL_CREENCIA, Math.min(1, P_BASE_VERDAD_CREENCIA * multiplicadorEfectivo()), mulberry32(app.seedRed * 2 + 2));
       const miComunidad = app.red.comunidad[startNode];
       app.miembrosComunidad = [];
       for (let i = 0; i < N; i++) if (app.red.comunidad[i] === miComunidad) app.miembrosComunidad.push(i);
     } else {
       app.estadoA = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD_SIMPLE, mulberry32(app.seedRed * 2 + 1));
-      app.estadoB = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD_SIMPLE * app.multiplicador, mulberry32(app.seedRed * 2 + 2));
+      app.estadoB = crearEstadoContagio(app.red.adj, N, startNode, P_BASE_VERDAD_SIMPLE * multiplicadorEfectivo(), mulberry32(app.seedRed * 2 + 2));
       app.miembrosComunidad = null;
     }
     document.getElementById("comStatA").hidden = !app.modoCreencia;
@@ -516,7 +560,18 @@
     viralValor.textContent = app.multiplicador.toFixed(1) + "×";
     if (app.estadoB) { // se aplica al instante
       const base = app.modoCreencia ? P_BASE_VERDAD_CREENCIA : P_BASE_VERDAD_SIMPLE;
-      app.estadoB.p = Math.min(1, base * app.multiplicador);
+      app.estadoB.p = Math.min(1, base * multiplicadorEfectivo());
+    }
+  });
+
+  const sesgoSlider = document.getElementById("sesgoSlider");
+  const sesgoValor = document.getElementById("sesgoValor");
+  sesgoSlider.addEventListener("input", () => {
+    app.sesgoAlgoritmo = parseFloat(sesgoSlider.value);
+    sesgoValor.textContent = app.sesgoAlgoritmo === 0 ? "Apagado" : ("+" + Math.round(app.sesgoAlgoritmo * 100) + "%");
+    if (app.estadoB) { // se aplica al instante, igual que el multiplicador
+      const base = app.modoCreencia ? P_BASE_VERDAD_CREENCIA : P_BASE_VERDAD_SIMPLE;
+      app.estadoB.p = Math.min(1, base * multiplicadorEfectivo());
     }
   });
 
@@ -585,6 +640,71 @@
     URL.revokeObjectURL(url);
   }
   document.getElementById("btnExportar").addEventListener("click", exportarCSV);
+
+  // ---------- Ficha del modelo (Paso 4), mismo patrón que en BIOTOPO ----------
+  const btnFicha = document.getElementById("btnFicha");
+  const fichaDiv = document.getElementById("fichaImprimible");
+
+  function prepararFicha() {
+    const fecha = new Date().toLocaleString();
+    const modoTxt = app.modoCreencia ? "con refuerzo (Paso 2)" : "simple (Paso 1)";
+
+    let filasEstado =
+      "<tr><td>Paso</td><td>" + app.paso + "</td></tr>" +
+      "<tr><td>Informados, Historia A (verdad)</td><td>" + app.estadoA.historia[app.estadoA.historia.length - 1] + " / " + N + "</td></tr>" +
+      "<tr><td>Informados, Historia B (bulo)</td><td>" + app.estadoB.historia[app.estadoB.historia.length - 1] + " / " + N + "</td></tr>";
+    if (app.modoCreencia && app.miembrosComunidad) {
+      const totalBurbuja = app.miembrosComunidad.length;
+      let ca = 0, cb = 0;
+      for (const i of app.miembrosComunidad) { if (app.estadoA.informado[i]) ca++; if (app.estadoB.informado[i]) cb++; }
+      filasEstado +=
+        "<tr><td>Tamaño de la burbuja de origen</td><td>" + totalBurbuja + " nodos</td></tr>" +
+        "<tr><td>Saturación de la burbuja, Historia A</td><td>" + ca + " / " + totalBurbuja + " (" + Math.round(100 * ca / totalBurbuja) + "%)</td></tr>" +
+        "<tr><td>Saturación de la burbuja, Historia B</td><td>" + cb + " / " + totalBurbuja + " (" + Math.round(100 * cb / totalBurbuja) + "%)</td></tr>";
+    }
+
+    fichaDiv.innerHTML =
+      "<h1>CONTAGIO — ficha del modelo</h1>" +
+      "<p>Generada el " + fecha + ". Red de " + N + " nodos, grado medio " + AVG_DEGREE + ", " + K_COMUNIDADES + " comunidades — dos copias idénticas de la misma red, una por cada historia.</p>" +
+      "<h2>Reglas</h2>" +
+      "<table>" +
+      "<tr><th>Elemento</th><th>Qué representa</th><th>Regla de contagio</th></tr>" +
+      "<tr><td>Nodo</td><td>una persona de la red</td>" +
+      "<td>empieza sin informar, salvo el nodo de partida (y, en modo con refuerzo, un pequeño grupo de sus contactos directos)</td></tr>" +
+      "<tr><td>Arista</td><td>una conexión social entre dos nodos</td>" +
+      "<td>fija durante toda la partida; su reparto — al azar o agrupado en burbujas — lo decide el mando «Tipo de red»</td></tr>" +
+      "<tr><td>Informado, Historia A (verdad)</td><td>ha compartido la historia verdadera</td>" +
+      "<td>modo simple: un único intento por vecino no informado; modo con refuerzo: necesita ≥" + UMBRAL_CREENCIA + " vecinos ya informados, y solo una oportunidad cada vez que se informa un vecino nuevo</td></tr>" +
+      "<tr><td>Informado, Historia B (bulo)</td><td>ha compartido el bulo</td>" +
+      "<td>la misma regla que la Historia A, pero con la probabilidad multiplicada por el multiplicador de viralidad y, si está activado, también por el sesgo del algoritmo</td></tr>" +
+      "</table>" +
+      "<h2>Parámetros de esta partida</h2>" +
+      "<table>" +
+      "<tr><td>Modo de contagio</td><td>" + modoTxt + "</td></tr>" +
+      "<tr><td>Tipo de red</td><td>" + document.getElementById("redValor").textContent + "</td></tr>" +
+      "<tr><td>Multiplicador de viralidad (Vosoughi et al. 2018)</td><td>" + viralValor.textContent + "</td></tr>" +
+      "<tr><td>Sesgo del algoritmo (exploratorio, sin anclar)</td><td>" + sesgoValor.textContent + "</td></tr>" +
+      "<tr><td>Velocidad</td><td>" + velSlider.value + " pasos/segundo</td></tr>" +
+      "<tr><td>Semilla</td><td>" + app.seedRed + "</td></tr>" +
+      "</table>" +
+      "<h2>Estado en el momento de imprimir</h2>" +
+      "<table>" + filasEstado + "</table>" +
+      "<h2>Por qué una creencia necesita refuerzo: las cuatro razones de Centola</h2>" +
+      "<p>Marco teórico, no calculado por esta simulación — explica por qué existe el modo «con refuerzo» del Paso 2, no un resultado que produzca el modelo.</p>" +
+      "<table>" +
+      "<tr><th>Razón</th><th>Qué significa</th></tr>" +
+      "<tr><td>Legitimidad</td><td>una sola fuente puede ser un caso aislado; que varias personas de tu entorno compartan lo mismo hace que parezca «así son las cosas», no una anécdota suelta</td></tr>" +
+      "<tr><td>Credibilidad</td><td>cuantas más fuentes independientes repiten el mismo mensaje, más fiable parece — aunque ninguna aporte una prueba nueva</td></tr>" +
+      "<tr><td>Contagio emocional</td><td>emociones como el miedo o la indignación se refuerzan cuando varias personas cercanas las expresan a la vez, no con una única exposición</td></tr>" +
+      "<tr><td>Coordinación</td><td>cuando creer algo implica actuar — compartirlo, defenderlo en público, cambiar de opinión— conviene ver que otros ya lo han hecho antes de arriesgarte tú</td></tr>" +
+      "</table>" +
+      "<p>Con la semilla " + app.seedRed + " y estos mismos mandos, escribiéndola de nuevo en «Semilla» y pulsando «Reiniciar» se reproduce esta misma red y este mismo nodo de partida.</p>";
+  }
+
+  btnFicha.addEventListener("click", () => {
+    prepararFicha();
+    window.print();
+  });
 
   // ---------- Arranque ----------
   regenerar();
